@@ -1,0 +1,4 @@
+id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
+access_biotime_config_manager,biotime.config manager,model_biotime_config,hr_attendance.group_hr_attendance_manager,1,1,1,0
+access_biotime_punch_manager,biotime.punch manager,model_biotime_punch,hr_attendance.group_hr_attendance_manager,1,0,0,0
+access_biotime_log_manager,biotime.sync.log manager,model_biotime_sync_log,hr_attendance.group_hr_attendance_manager,1,0,0,0

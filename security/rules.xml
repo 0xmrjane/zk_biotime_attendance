@@ -1,0 +1,17 @@
+<odoo>
+  <record id="rule_config" model="ir.rule">
+    <field name="name">BioTime company isolation (config)</field>
+    <field name="model_id" ref="model_biotime_config"/>
+    <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+  </record>
+  <record id="rule_punch" model="ir.rule">
+    <field name="name">BioTime company isolation (punch)</field>
+    <field name="model_id" ref="model_biotime_punch"/>
+    <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+  </record>
+  <record id="rule_sync_log" model="ir.rule">
+    <field name="name">BioTime company isolation (sync_log)</field>
+    <field name="model_id" ref="model_biotime_sync_log"/>
+    <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+  </record>
+</odoo>
