@@ -1,6 +1,6 @@
 """Raw transactions and recoverable attendance pairing."""
 from datetime import timezone
-from pytz import timezone as ZoneInfo, UnknownTimeZoneError as ZoneInfoNotFoundError
+from pytz import timezone as ZoneInfo, UnknownTimeZoneError as ZoneInfoNotFoundError, InvalidTimeError
 from urllib.parse import urlsplit
 from datetime import timedelta
 
@@ -88,7 +88,8 @@ class Config(models.Model):
             rec.username = rec._get('username') if rec.id else False
 
     def _blank(self):
-        self.password = False
+        for rec in self:
+            rec.password = False
 
     def _save_login(self):
         for rec in self:
@@ -116,7 +117,7 @@ class Config(models.Model):
     @api.constrains('url', 'source_timezone')
     def _validate_server(self):
         for rec in self:
-            url = urlsplit(rec.url)
+            url = urlsplit(rec.url or '')
             if not url.hostname or url.username or url.query or url.fragment or not (
                 url.scheme == 'https' or (url.scheme == 'http' and url.hostname in ('localhost', '127.0.0.1'))):
                 raise ValidationError('Use HTTPS or a local HTTP server.')
@@ -220,7 +221,7 @@ class Config(models.Model):
                             employee_id=employee.id, punch_time=to_utc(row['punch_time'], self.source_timezone),
                             punch_state='' if state is None else str(state)))
                     pending |= punch
-            except (ValueError, TypeError, AttributeError, KeyError, UserError):
+            except (ValueError, TypeError, AttributeError, KeyError, UserError, InvalidTimeError):
                 errors += 1
                 notes.append('Invalid transaction or timestamp.')
         for punch in pending.sorted(lambda p: (p.employee_id.id, p.punch_time, p.id)):
