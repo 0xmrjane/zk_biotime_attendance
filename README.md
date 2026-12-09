@@ -17,7 +17,7 @@ flowchart TD
 
 ## Setup
 
-1. Clone this repository as `zk_biotime_attendance` under an Odoo 18 addons directory. Install `requests` and `pytz` in the Odoo environment. Restart Odoo, update the Apps list and search for ZKBioTime with the Apps filter removed.
+1. Clone this repository as `zk_biotime_attendance` under an Odoo 18 addons directory. Install `requests` and `pytz` in the Odoo environment. Restart Odoo, update the Apps list and search for ZKBioTime in Apps.
 2. Install the module. An Attendance administrator can open BioTime → Settings. Create one connection per company. Use HTTPS or loopback HTTP, a read-only API account and the server timezone (default Asia/Bangkok). The URL and company are fixed after creation.
 3. In Employees, set BioTime Emp Code near Badge ID. The badge is used when the custom code is empty. For example, map the synthetic code `DEMO001` to a test employee.
 4. Click Test Connection to verify authentication, then Sync Now. Check Punches, Sync Logs and Attendances before enabling the 15-minute scheduled action in developer mode. It starts disabled.
