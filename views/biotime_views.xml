@@ -1,0 +1,33 @@
+<odoo>
+  <record id="view_biotime_config_list" model="ir.ui.view">
+    <field name="name">biotime.config.list</field>
+    <field name="model">biotime.config</field>
+    <field name="arch" type="xml"><list><field name="name"/><field name="url"/><field name="last_sync_at"/></list></field>
+  </record>
+  <record id="view_biotime_config_form" model="ir.ui.view">
+    <field name="name">biotime.config.form</field>
+    <field name="model">biotime.config</field>
+    <field name="arch" type="xml"><form><header><button name="action_test_connection" type="object" string="Test Connection"/><button name="action_sync" type="object" string="Sync Now"/></header><sheet><group><field name="name"/><field name="url"/><field name="company_id" readonly="id != False"/><field name="username"/><field name="password" password="True" placeholder="Leave blank to retain password"/><field name="source_timezone"/><field name="lookback_hours"/><field name="debounce_minutes"/><field name="max_shift_hours"/><field name="last_sync_at" readonly="1"/></group></sheet></form></field>
+  </record>
+  <record id="view_biotime_punch_list" model="ir.ui.view">
+    <field name="name">biotime.punch.list</field><field name="model">biotime.punch</field>
+    <field name="arch" type="xml"><list create="false" edit="false"><field name="tx_id"/><field name="terminal_sn"/><field name="employee_id"/><field name="punch_time"/><field name="punch_state"/><field name="state"/></list></field>
+  </record>
+  <record id="view_biotime_log_list" model="ir.ui.view">
+    <field name="name">biotime.sync.log.list</field><field name="model">biotime.sync.log</field>
+    <field name="arch" type="xml"><list create="false" edit="false"><field name="create_date"/><field name="status"/><field name="fetched"/><field name="paired"/><field name="errors"/><field name="details"/></list></field>
+  </record>
+  <record id="view_employee_biotime_form" model="ir.ui.view">
+    <field name="name">hr.employee.biotime.form</field>
+    <field name="model">hr.employee</field>
+    <field name="inherit_id" ref="hr.view_employee_form"/>
+    <field name="arch" type="xml"><xpath expr="//field[@name='barcode']" position="after"><field name="biotime_emp_code" groups="hr_attendance.group_hr_attendance_manager"/></xpath></field>
+  </record>
+  <record id="action_biotime_config" model="ir.actions.act_window"><field name="name">BioTime Settings</field><field name="res_model">biotime.config</field><field name="view_mode">list,form</field></record>
+  <record id="action_biotime_punch" model="ir.actions.act_window"><field name="name">BioTime Punches</field><field name="res_model">biotime.punch</field><field name="view_mode">list</field></record>
+  <record id="action_biotime_log" model="ir.actions.act_window"><field name="name">BioTime Sync Logs</field><field name="res_model">biotime.sync.log</field><field name="view_mode">list</field></record>
+  <menuitem id="menu_biotime_root" name="BioTime" groups="hr_attendance.group_hr_attendance_manager" sequence="80"/>
+  <menuitem id="menu_biotime_settings" name="Settings" parent="menu_biotime_root" action="action_biotime_config"/>
+  <menuitem id="menu_biotime_punch" name="Punches" parent="menu_biotime_root" action="action_biotime_punch"/>
+  <menuitem id="menu_biotime_log" name="Sync Logs" parent="menu_biotime_root" action="action_biotime_log"/>
+</odoo>
