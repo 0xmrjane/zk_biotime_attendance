@@ -86,3 +86,31 @@ class TestBioTimeSync(TransactionCase):
             self.config.action_sync()
         self.assertEqual(self.env['biotime.punch'].search([('tx_id', 'in', ['41', '42'])]).mapped('state'),
                          ['error', 'paired'])
+
+    def test_adms_push_and_direct_pull(self):
+        from ..controllers.adms import parse_adms_attlog
+        from ..services.zk_device_client import ZKDeviceClient
+        rows = parse_adms_attlog('DEMO001\t2026-01-03 08:00:00\t0\nDEMO001\t2026-01-03 17:00:00\t1\n', 'ADMS01')
+        self.assertEqual(len(rows), 2)
+        self.config.ingest_rows(rows)
+        att = self.env['hr.attendance'].search([
+            ('employee_id', '=', self.employee.id),
+            ('check_in', '=', datetime(2026, 1, 3, 1)),
+        ])
+        self.assertEqual(len(att), 1)
+        self.assertEqual(att.check_out, datetime(2026, 1, 3, 10))
+
+        direct_cfg = self.env['biotime.config'].create({
+            'name': 'Direct', 'sync_mode': 'direct', 'device_ip': '192.168.1.201',
+            'company_id': self.env['res.company'].create({'name': 'Branch 2'}).id,
+        })
+        branch_emp = self.env['hr.employee'].create({
+            'name': 'Branch Emp', 'biotime_emp_code': 'BR001', 'company_id': direct_cfg.company_id.id,
+        })
+        direct_rows = [
+            {'id': '100', 'terminal_sn': 'ZK01', 'emp_code': 'BR001', 'punch_time': '2026-01-04 08:00:00', 'punch_state': '0'},
+            {'id': '101', 'terminal_sn': 'ZK01', 'emp_code': 'BR001', 'punch_time': '2026-01-04 17:00:00', 'punch_state': '1'},
+        ]
+        with patch.object(ZKDeviceClient, 'transactions', return_value=iter(direct_rows)):
+            direct_cfg.action_sync()
+        self.assertEqual(self.env['hr.attendance'].search_count([('employee_id', '=', branch_emp.id)]), 1)

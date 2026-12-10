@@ -8,6 +8,7 @@ from odoo import api, fields, models
 from odoo.exceptions import UserError, ValidationError
 
 from ..services.biotime_client import BioTimeClient, BioTimeError, to_utc
+from ..services.zk_device_client import ZKDeviceClient
 
 
 PREFIX = 'zk_biotime_attendance.'
@@ -68,7 +69,15 @@ class Config(models.Model):
     _description = 'BioTime connection'
 
     name = fields.Char(default='BioTime', required=True)
-    url = fields.Char(required=True)
+    sync_mode = fields.Selection([
+        ('api', 'BioTime REST API'),
+        ('adms', 'ADMS Push Receiver'),
+        ('direct', 'Direct Device Pull (TCP/IP)'),
+    ], default='api', required=True)
+    url = fields.Char()
+    device_ip = fields.Char(string='Device IP')
+    device_port = fields.Integer(string='Device Port', default=4370)
+    device_password = fields.Integer(string='Comm Key', default=0)
     username = fields.Char(compute='_read_login', inverse='_save_login')
     password = fields.Char(compute='_blank', inverse='_save_password')
     company_id = fields.Many2one('res.company', required=True, default=lambda self: self.env.company)
@@ -114,13 +123,16 @@ class Config(models.Model):
                     raise ValidationError('The server and company are fixed after creation.')
         return super().write(vals)
 
-    @api.constrains('url', 'source_timezone')
+    @api.constrains('sync_mode', 'url', 'device_ip', 'source_timezone')
     def _validate_server(self):
         for rec in self:
-            url = urlsplit(rec.url or '')
-            if not url.hostname or url.username or url.query or url.fragment or not (
-                url.scheme == 'https' or (url.scheme == 'http' and url.hostname in ('localhost', '127.0.0.1'))):
-                raise ValidationError('Use HTTPS or a local HTTP server.')
+            if rec.sync_mode == 'api':
+                url = urlsplit(rec.url or '')
+                if not url.hostname or url.username or url.query or url.fragment or not (
+                    url.scheme == 'https' or (url.scheme == 'http' and url.hostname in ('localhost', '127.0.0.1'))):
+                    raise ValidationError('Use HTTPS or a local HTTP server.')
+            elif rec.sync_mode == 'direct' and not (rec.device_ip or '').strip():
+                raise ValidationError('Device IP is required for Direct Device Pull mode.')
             try:
                 ZoneInfo(rec.source_timezone)
             except (ZoneInfoNotFoundError, ValueError) as exc:
@@ -149,13 +161,22 @@ class Config(models.Model):
 
     def _client(self):
         self.ensure_one()
+        if self.sync_mode == 'direct':
+            return ZKDeviceClient(self.device_ip, self.device_port, password=self.device_password,
+                                  source_timezone=self.source_timezone)
         return BioTimeClient(self.url, self._get('username'), self._get('password'), self.source_timezone)
 
     def action_test_connection(self):
         self.ensure_one()
         self.check_access('write')
+        if self.sync_mode == 'adms':
+            return {'type': 'ir.actions.client', 'tag': 'display_notification',
+                    'params': {'title': 'ADMS Push', 'message': 'ADMS endpoint /iclock/cdata is ready', 'type': 'success'}}
         try:
-            self._client().authenticate()
+            if self.sync_mode == 'direct':
+                self._client().test_connection()
+            else:
+                self._client().authenticate()
         except BioTimeError as exc:
             raise UserError('BioTime connection failed: %s' % exc) from exc
         return {'type': 'ir.actions.client', 'tag': 'display_notification',
@@ -169,6 +190,8 @@ class Config(models.Model):
     def action_sync(self):
         self.ensure_one()
         self.check_access('write')
+        if self.sync_mode == 'adms':
+            return True
         self.env.cr.execute('SELECT pg_try_advisory_xact_lock(94731, %s)', [self.id])
         if not self.env.cr.fetchone()[0]:
             raise UserError('A sync is already running.')
@@ -180,20 +203,30 @@ class Config(models.Model):
             return dt.replace(tzinfo=timezone.utc).astimezone(tz).strftime('%Y-%m-%d %H:%M:%S')
 
         client = self._client()
-        fetched = paired = errors = 0
         notes = []
-        punches = self.env['biotime.punch'].sudo()
-        company = self.company_id.id
         failed = False
         try:
-            rows = list(client.transactions(local(since), local(now), self._token(client)))
+            if self.sync_mode == 'direct':
+                rows = list(client.transactions(since=since))
+            else:
+                rows = list(client.transactions(local(since), local(now), self._token(client)))
         except BioTimeError:
-            self._reset_token()
+            if self.sync_mode == 'api':
+                self._reset_token()
             failed = True
             rows = []
             notes.append('API request failed. Check connection and credentials.')
-            errors += 1
+        return self.ingest_rows(rows, now=now, failed=failed, extra_notes=notes)
+
+    def ingest_rows(self, rows, now=None, failed=False, extra_notes=None):
+        self.ensure_one()
+        now = now or fields.Datetime.now()
         fetched = len(rows)
+        paired = 0
+        notes = list(extra_notes or [])
+        errors = 1 if failed else 0
+        punches = self.env['biotime.punch'].sudo()
+        company = self.company_id.id
         pending = punches
         for row in rows:
             try:

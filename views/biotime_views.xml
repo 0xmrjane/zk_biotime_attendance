@@ -2,12 +2,12 @@
   <record id="view_biotime_config_list" model="ir.ui.view">
     <field name="name">biotime.config.list</field>
     <field name="model">biotime.config</field>
-    <field name="arch" type="xml"><list><field name="name"/><field name="url"/><field name="last_sync_at"/></list></field>
+    <field name="arch" type="xml"><list><field name="name"/><field name="sync_mode"/><field name="url"/><field name="device_ip"/><field name="last_sync_at"/></list></field>
   </record>
   <record id="view_biotime_config_form" model="ir.ui.view">
     <field name="name">biotime.config.form</field>
     <field name="model">biotime.config</field>
-    <field name="arch" type="xml"><form><header><button name="action_test_connection" type="object" string="Test Connection"/><button name="action_sync" type="object" string="Sync Now"/></header><sheet><group><field name="name"/><field name="url"/><field name="company_id" readonly="id != False"/><field name="username"/><field name="password" password="True" placeholder="Leave blank to retain password"/><field name="source_timezone"/><field name="lookback_hours"/><field name="debounce_minutes"/><field name="max_shift_hours"/><field name="last_sync_at" readonly="1"/></group></sheet></form></field>
+    <field name="arch" type="xml"><form><header><button name="action_test_connection" type="object" string="Test Connection"/><button name="action_sync" type="object" string="Sync Now"/></header><sheet><group><field name="name"/><field name="sync_mode"/><field name="company_id" readonly="id != False"/><field name="url" invisible="sync_mode != 'api'" required="sync_mode == 'api'"/><field name="username" invisible="sync_mode != 'api'"/><field name="password" password="True" placeholder="Leave blank to retain password" invisible="sync_mode != 'api'"/><field name="device_ip" invisible="sync_mode != 'direct'" required="sync_mode == 'direct'"/><field name="device_port" invisible="sync_mode != 'direct'"/><field name="device_password" invisible="sync_mode != 'direct'"/><field name="source_timezone"/><field name="lookback_hours"/><field name="debounce_minutes"/><field name="max_shift_hours"/><field name="last_sync_at" readonly="1"/></group></sheet></form></field>
   </record>
   <record id="view_biotime_punch_list" model="ir.ui.view">
     <field name="name">biotime.punch.list</field><field name="model">biotime.punch</field>
